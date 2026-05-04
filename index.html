@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Fristenrechner</title>
+
+<script src="https://unpkg.com/@lottiefiles/dotlottie-wc@0.9.10/dist/dotlottie-wc.js" type="module"></script>
+
+<style>
+:root {
+    --bg: #1f2937;
+    --karte: #111827;
+    --text: #e5e7eb;
+    --gedimmt: #9ca3af;
+    --akzent: #ef4444;
+    --rahmen: #374151;
+}
+
+body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: var(--bg);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    color: var(--text);
+}
+
+.app {
+    width: min(620px, 96vw);
+    background: var(--karte);
+    border: 1px solid var(--rahmen);
+    border-radius: 18px;
+    padding: 40px;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+    position: relative;
+}
+
+.zuruecksetzen {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    font-size: 18px;
+    cursor: pointer;
+    transition: transform 0.4s ease;
+}
+
+.zuruecksetzen:hover {
+    transform: rotate(180deg);
+}
+
+.kopf {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 25px;
+}
+
+h1 {
+    font-size: 28px;
+    margin: 0;
+    font-weight: 600;
+}
+
+dotlottie-wc {
+    width: 60px;
+    height: 60px;
+}
+
+.bereich-label {
+    font-size: 12px;
+    color: var(--gedimmt);
+    margin: 10px 0 6px;
+}
+
+input[type="date"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--rahmen);
+    background: #1f2937;
+    color: white;
+    margin-bottom: 10px;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+}
+
+.wochen-auswahl {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 25px;
+}
+
+.woche {
+    flex: 1;
+    padding: 12px 0;
+    border-radius: 10px;
+    border: 1px solid var(--rahmen);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+}
+
+.woche:hover {
+    transform: translateY(-2px);
+    border-color: var(--akzent);
+    color: var(--akzent);
+}
+
+.woche.aktiv {
+    background: var(--akzent);
+    border-color: var(--akzent);
+    color: white;
+}
+
+.ergebnis-box {
+    border: 1px solid var(--rahmen);
+    border-radius: 12px;
+    padding: 22px;
+    text-align: center;
+    background: #1f2937;
+}
+
+.beschriftung {
+    font-size: 12px;
+    color: var(--gedimmt);
+    margin-bottom: 8px;
+}
+
+.ergebnis {
+    font-size: 28px;
+    font-weight: 600;
+}
+
+.kopieren {
+    margin-top: 14px;
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+    background: #374151;
+    color: white;
+    cursor: pointer;
+}
+
+.kopieren:hover {
+    background: var(--akzent);
+}
+
+.kopiert {
+    margin-top: 10px;
+    font-size: 16px;
+    color: #22c55e;
+    opacity: 0;
+    transition: 0.25s;
+}
+
+.kopiert.anzeigen {
+    opacity: 1;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+    <div class="zuruecksetzen" onclick="zuruecksetzen()">🔄</div>
+
+    <div class="kopf">
+        <h1>Fristenrechner</h1>
+
+        <dotlottie-wc 
+            src="https://lottie.host/6193d239-b329-45ef-abf9-343412a88bb4/n5O5TDRM5B.lottie"
+            autoplay
+            loop>
+        </dotlottie-wc>
+    </div>
+
+    <div class="bereich-label">Datum</div>
+    <input type="date" id="datumEingabe">
+
+    <div class="bereich-label">Wochen</div>
+    <div class="wochen-auswahl" id="wochenAuswahl"></div>
+
+    <div class="ergebnis-box">
+        <div class="beschriftung">Ergebnis</div>
+        <div class="ergebnis" id="ergebnis">–</div>
+        <button class="kopieren" onclick="kopieren()">Ergebnis kopieren</button>
+        <div class="kopiert" id="kopiert">Kopiert! 🎉</div>
+    </div>
+
+</div>
+
+<script>
+const ergebnisEl = document.getElementById("ergebnis");
+const kopiertEl = document.getElementById("kopiert");
+const datumEingabe = document.getElementById("datumEingabe");
+const wochenAuswahl = document.getElementById("wochenAuswahl");
+
+for (let i = 1; i <= 8; i++) {
+    const b = document.createElement("button");
+    b.className = "woche";
+    b.innerText = i + "W";
+
+    b.onclick = () => {
+        document.querySelectorAll(".woche").forEach(x => x.classList.remove("aktiv"));
+        b.classList.add("aktiv");
+        berechnen(i);
+    };
+
+    wochenAuswahl.appendChild(b);
+}
+
+function berechnen(wochen) {
+    const basis = datumEingabe.value
+        ? new Date(datumEingabe.value + "T00:00:00")
+        : new Date();
+
+    const zukunft = new Date(basis);
+    zukunft.setDate(basis.getDate() + wochen * 7);
+
+    const tag = String(zukunft.getDate()).padStart(2, "0");
+    const monat = String(zukunft.getMonth() + 1).padStart(2, "0");
+    const jahr = zukunft.getFullYear();
+
+    ergebnisEl.innerText = `${tag}.${monat}.${jahr}`;
+
+    kopiertEl.classList.remove("anzeigen");
+}
+
+function kopieren() {
+    if (ergebnisEl.innerText === "–") return;
+
+    const text = ergebnisEl.innerText;
+
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => {
+            kopiertEl.classList.add("anzeigen");
+        });
+    } else {
+        const t = document.createElement("textarea");
+        t.value = text;
+        document.body.appendChild(t);
+        t.select();
+        document.execCommand("copy");
+        document.body.removeChild(t);
+        kopiertEl.classList.add("anzeigen");
+    }
+}
+
+function zuruecksetzen() {
+    const jetzt = new Date();
+    datumEingabe.value =
+        jetzt.getFullYear() + "-" +
+        String(jetzt.getMonth() + 1).padStart(2, "0") + "-" +
+        String(jetzt.getDate()).padStart(2, "0");
+
+    ergebnisEl.innerText = "–";
+    kopiertEl.classList.remove("anzeigen");
+    document.querySelectorAll(".woche").forEach(x => x.classList.remove("aktiv"));
+}
+
+(function initialisieren() {
+    const jetzt = new Date();
+    datumEingabe.value =
+        jetzt.getFullYear() + "-" +
+        String(jetzt.getMonth() + 1).padStart(2, "0") + "-" +
+        String(jetzt.getDate()).padStart(2, "0");
+})();
+</script>
+
+</body>
+</html>
